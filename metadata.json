@@ -1,0 +1,6 @@
+{
+  "name": "ImagePrompt.org",
+  "description": "100% Free AI Image to Prompt Generator. Upload any image and transform it into detailed, structured, and accurate prompts for Flux, Midjourney, Stable Diffusion, and more.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
