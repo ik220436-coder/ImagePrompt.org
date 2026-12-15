@@ -10,7 +10,7 @@ import {
   Type as TypeIcon,
 } from 'lucide-react';
 import { HistoryRecord, PageId, PromptLanguage, StudioSubTab } from '../types';
-import { INSPIRATION_EXAMPLES } from '../data/inspirationData';
+import { INSPIRATION_EXAMPLES, STUDIO_ASSETS } from '../data/inspirationData';
 import { ImageToPromptWorkspace } from '../components/ImageToPromptWorkspace';
 
 interface HomePageProps {
@@ -93,7 +93,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="h-full rounded-xl border border-slate-200 dark:border-[#252536] bg-white dark:bg-[#12121B] overflow-hidden flex flex-col">
                 <div className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 min-h-[240px] bg-[#0D0D14]">
                   <img
-                    src="/src/assets/images/insp_cinematic_tokyo_1797051135976.jpg"
+                    src={STUDIO_ASSETS.kyoto}
                     alt="Rain-slicked Kyoto alleyway at twilight analyzed by ImagePrompt.org"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
@@ -109,9 +109,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        onOpenInspirationSample('/src/assets/images/insp_cinematic_tokyo_1797051135976.jpg')
-                      }
+                      onClick={() => onOpenInspirationSample(STUDIO_ASSETS.kyoto)}
                       className="h-8 px-3 rounded-lg bg-white/95 hover:bg-white text-slate-900 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Analyze This Image

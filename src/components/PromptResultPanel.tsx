@@ -333,6 +333,12 @@ export const PromptResultPanel: React.FC<PromptResultPanelProps> = ({
                     type="text"
                     value={customDetail}
                     onChange={(e) => setCustomDetail(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        runCustomize(activeTargeted.id);
+                      }
+                    }}
                     placeholder={activeTargeted.placeholder}
                     className="flex-1 h-10 px-3 text-sm rounded-lg border border-slate-200 dark:border-[#2A2A3D] bg-white dark:bg-[#141420] text-[#111118] dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-600"
                   />

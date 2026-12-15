@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Columns2,
   Maximize2,
@@ -9,7 +9,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { fileToDataUrl } from '../lib/api';
+import { fileToDataUrl, isSupportedImageFile } from '../lib/api';
+import { STUDIO_ASSETS } from '../data/inspirationData';
 
 export const ImageComparisonWorkspace: React.FC = () => {
   const [originalImg, setOriginalImg] = useState<string | null>(null);
@@ -24,8 +25,25 @@ export const ImageComparisonWorkspace: React.FC = () => {
   const genInputRef = useRef<HTMLInputElement>(null);
   const sliderContainerRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen]);
+
   const handleFilePick = async (file: File | undefined, slot: 'original' | 'generated') => {
     if (!file) return;
+    if (!isSupportedImageFile(file)) {
+      setErrorMsg('Please select a PNG, JPG, JPEG, or WEBP image file.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorMsg('Image exceeds 15 MB. Please upload a smaller image.');
+      return;
+    }
     setErrorMsg('');
     try {
       const parsed = await fileToDataUrl(file);
@@ -38,8 +56,8 @@ export const ImageComparisonWorkspace: React.FC = () => {
 
   const handleLoadDemoPair = () => {
     setErrorMsg('');
-    setOriginalImg('/src/assets/images/insp_architecture_nordic_1797051134904.jpg');
-    setGeneratedImg('/src/assets/images/insp_cinematic_tokyo_1797051135976.jpg');
+    setOriginalImg(STUDIO_ASSETS.nordic);
+    setGeneratedImg(STUDIO_ASSETS.kyoto);
     setSliderPos(50);
     setZoom(100);
   };
@@ -202,7 +220,10 @@ export const ImageComparisonWorkspace: React.FC = () => {
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="hidden"
-              onChange={(e) => handleFilePick(e.target.files?.[0], 'original')}
+              onChange={(e) => {
+                handleFilePick(e.target.files?.[0], 'original');
+                e.target.value = '';
+              }}
             />
             <div className="flex items-center gap-3 min-w-0">
               {originalImg ? (
@@ -241,7 +262,10 @@ export const ImageComparisonWorkspace: React.FC = () => {
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="hidden"
-              onChange={(e) => handleFilePick(e.target.files?.[0], 'generated')}
+              onChange={(e) => {
+                handleFilePick(e.target.files?.[0], 'generated');
+                e.target.value = '';
+              }}
             />
             <div className="flex items-center gap-3 min-w-0">
               {generatedImg ? (

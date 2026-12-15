@@ -195,6 +195,8 @@ export default function App() {
 
   const handleOpenHistoryRecord = useCallback(
     (record: HistoryRecord) => {
+      setLoadedSampleUrl(null);
+      setLoadedTextIdea('');
       setLoadedRecord(record);
       if (record.kind === 'text') {
         navigate('text-to-prompt', 'text');
@@ -217,6 +219,8 @@ export default function App() {
 
   const handleOpenInspirationSample = useCallback(
     (imageUrl: string) => {
+      setLoadedRecord(null);
+      setLoadedTextIdea('');
       setLoadedSampleUrl(imageUrl);
       navigate('image-to-prompt', 'single');
     },
@@ -225,6 +229,8 @@ export default function App() {
 
   const handleUseInTextToPrompt = useCallback(
     (promptText: string) => {
+      setLoadedRecord(null);
+      setLoadedSampleUrl(null);
       setLoadedTextIdea(promptText);
       navigate('text-to-prompt', 'text');
     },
@@ -239,6 +245,16 @@ export default function App() {
     if (window.location.pathname !== targetUrl) {
       window.history.pushState({}, '', targetUrl);
     }
+  }, []);
+
+  const handleClearLoaded = useCallback(() => {
+    setLoadedRecord(null);
+    setLoadedSampleUrl(null);
+    setLoadedTextIdea('');
+  }, []);
+
+  const handleClearIncomingBatch = useCallback(() => {
+    setIncomingBatchFiles([]);
   }, []);
 
   return (
@@ -280,11 +296,8 @@ export default function App() {
             loadedTextIdea={loadedTextIdea}
             incomingBatchFiles={incomingBatchFiles}
             onSwitchToBatchWithFiles={handleSwitchToBatchWithFiles}
-            onClearLoaded={() => {
-              setLoadedRecord(null);
-              setLoadedSampleUrl(null);
-            }}
-            onClearIncomingBatch={() => setIncomingBatchFiles([])}
+            onClearLoaded={handleClearLoaded}
+            onClearIncomingBatch={handleClearIncomingBatch}
           />
         )}
 

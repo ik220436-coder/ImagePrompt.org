@@ -24,7 +24,9 @@ import {
   fetchImageFromUrl,
   fileToDataUrl,
   generateImageToPrompt,
+  isSupportedImageFile,
   localAssetUrlToImageData,
+  optimizeImagePayload,
 } from '../lib/api';
 import { SAMPLE_STUDIO_IMAGES } from '../data/inspirationData';
 import { PromptResultPanel } from './PromptResultPanel';
@@ -38,8 +40,6 @@ interface ImageToPromptWorkspaceProps {
   loadedSampleUrl?: string | null;
   onClearLoaded?: () => void;
 }
-
-const ACCEPTED_MIME = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
 
 export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
   language,
@@ -118,7 +118,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
 
   const loadFiles = useCallback(
     async (files: FileList | File[]) => {
-      const list = Array.from(files).filter((f) => ACCEPTED_MIME.has(f.type.toLowerCase()));
+      const list = Array.from(files).filter((f) => isSupportedImageFile(f));
       if (!list.length) {
         setErrorMsg('Please select a PNG, JPG, JPEG, or WEBP image file.');
         return;
@@ -186,10 +186,11 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
     setErrorMsg('');
     try {
       const fetched = await fetchImageFromUrl(urlInput.trim());
-      const dataUrl = `data:${fetched.mimeType};base64,${fetched.base64}`;
-      setImageDataUrl(dataUrl);
-      setImageBase64(fetched.base64);
-      setMimeType(fetched.mimeType);
+      const rawDataUrl = `data:${fetched.mimeType};base64,${fetched.base64}`;
+      const optimized = await optimizeImagePayload(rawDataUrl, fetched.mimeType);
+      setImageDataUrl(optimized.dataUrl);
+      setImageBase64(optimized.base64);
+      setMimeType(optimized.mimeType);
       setFileName(fetched.fileName);
       setPrompt('');
       setNegativePrompt('');
@@ -284,6 +285,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
               if (e.target.files && e.target.files.length > 0) {
                 loadFiles(e.target.files);
               }
+              e.target.value = '';
             }}
           />
 

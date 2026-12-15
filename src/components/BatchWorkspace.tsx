@@ -24,6 +24,7 @@ import {
   downloadTextFile,
   fileToDataUrl,
   generateImageToPrompt,
+  isSupportedImageFile,
 } from '../lib/api';
 
 interface BatchItem {
@@ -46,8 +47,6 @@ interface BatchWorkspaceProps {
   onClearIncomingFiles?: () => void;
 }
 
-const ACCEPTED_MIME = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
-
 export const BatchWorkspace: React.FC<BatchWorkspaceProps> = ({
   language,
   onLanguageChange,
@@ -65,7 +64,7 @@ export const BatchWorkspace: React.FC<BatchWorkspaceProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
-    const validFiles = Array.from(files).filter((f) => ACCEPTED_MIME.has(f.type.toLowerCase()));
+    const validFiles = Array.from(files).filter((f) => isSupportedImageFile(f));
     if (!validFiles.length) {
       setGlobalError('Please select PNG, JPG, JPEG, or WEBP image files.');
       return;

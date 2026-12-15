@@ -1,4 +1,19 @@
 import { GenerationMode, ModelFormat } from '../types';
+import kyotoImg from '../assets/images/insp_cinematic_tokyo_1797051135976.jpg';
+import portraitImg from '../assets/images/insp_portrait_studio_1797051136215.jpg';
+import nordicImg from '../assets/images/insp_architecture_nordic_1797051134904.jpg';
+import watchImg from '../assets/images/insp_product_watch_1797051135172.jpg';
+import fantasyImg from '../assets/images/insp_fantasy_citadel_1797051137968.jpg';
+import animeImg from '../assets/images/insp_anime_botanical_1797051137466.jpg';
+
+export const STUDIO_ASSETS = {
+  kyoto: kyotoImg,
+  portrait: portraitImg,
+  nordic: nordicImg,
+  watch: watchImg,
+  fantasy: fantasyImg,
+  anime: animeImg,
+} as const;
 
 export type InspirationCategory =
   | 'Realistic Photography'
@@ -44,25 +59,25 @@ export const SAMPLE_STUDIO_IMAGES = [
     id: 'sample-kyoto',
     label: 'Kyoto Rain Alley',
     category: 'Cinematic',
-    url: '/src/assets/images/insp_cinematic_tokyo_1797051135976.jpg',
+    url: kyotoImg,
   },
   {
     id: 'sample-fjord',
     label: 'Nordic Pavilion',
     category: 'Architecture',
-    url: '/src/assets/images/insp_architecture_nordic_1797051134904.jpg',
+    url: nordicImg,
   },
   {
     id: 'sample-watch',
     label: 'Titanium Watch',
     category: 'Product Photography',
-    url: '/src/assets/images/insp_product_watch_1797051135172.jpg',
+    url: watchImg,
   },
   {
     id: 'sample-artisan',
     label: 'Ceramic Studio',
     category: 'Portrait',
-    url: '/src/assets/images/insp_portrait_studio_1797051136215.jpg',
+    url: portraitImg,
   },
 ];
 
@@ -71,7 +86,7 @@ export const INSPIRATION_EXAMPLES: InspirationExample[] = [
     id: 'cinematic-kyoto',
     title: 'Twilight Lantern Alley in Kyoto',
     category: 'Cinematic',
-    imageUrl: '/src/assets/images/insp_cinematic_tokyo_1797051135976.jpg',
+    imageUrl: kyotoImg,
     mode: 'cinematic',
     modelFormat: 'flux',
     aspectRatio: '4:3',
@@ -84,7 +99,7 @@ export const INSPIRATION_EXAMPLES: InspirationExample[] = [
     id: 'portrait-ceramic-artisan',
     title: 'Sunlit Ceramic Artisan Portrait',
     category: 'Portrait',
-    imageUrl: '/src/assets/images/insp_portrait_studio_1797051136215.jpg',
+    imageUrl: portraitImg,
     mode: 'photography',
     modelFormat: 'midjourney',
     aspectRatio: '4:3',
@@ -97,7 +112,7 @@ export const INSPIRATION_EXAMPLES: InspirationExample[] = [
     id: 'architecture-nordic-pavilion',
     title: 'Cantilevered Fjord Pavilion at Dawn',
     category: 'Architecture',
-    imageUrl: '/src/assets/images/insp_architecture_nordic_1797051134904.jpg',
+    imageUrl: nordicImg,
     mode: 'structured',
     modelFormat: 'structured',
     aspectRatio: '4:3',
@@ -110,7 +125,7 @@ export const INSPIRATION_EXAMPLES: InspirationExample[] = [
     id: 'product-titanium-watch',
     title: 'Brushed Titanium Chronograph on Basalt',
     category: 'Product Photography',
-    imageUrl: '/src/assets/images/insp_product_watch_1797051135172.jpg',
+    imageUrl: watchImg,
     mode: 'detailed',
     modelFormat: 'flux',
     aspectRatio: '4:3',
@@ -123,7 +138,7 @@ export const INSPIRATION_EXAMPLES: InspirationExample[] = [
     id: 'fantasy-celestial-observatory',
     title: 'Highland Brass Astrolabe Observatory',
     category: 'Fantasy',
-    imageUrl: '/src/assets/images/insp_fantasy_citadel_1797051137968.jpg',
+    imageUrl: fantasyImg,
     mode: 'illustration',
     modelFormat: 'stable-diffusion',
     aspectRatio: '4:3',
@@ -136,7 +151,7 @@ export const INSPIRATION_EXAMPLES: InspirationExample[] = [
     id: 'anime-botanical-conservatory',
     title: 'Sunlit Victorian Glass Conservatory',
     category: 'Anime',
-    imageUrl: '/src/assets/images/insp_anime_botanical_1797051137466.jpg',
+    imageUrl: animeImg,
     mode: 'anime',
     modelFormat: 'midjourney',
     aspectRatio: '4:3',

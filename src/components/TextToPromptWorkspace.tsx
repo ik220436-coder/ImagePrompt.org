@@ -50,8 +50,9 @@ export const TextToPromptWorkspace: React.FC<TextToPromptWorkspaceProps> = ({
   useEffect(() => {
     if (initialIdea) {
       setInputText(initialIdea);
+      onClearLoaded?.();
     }
-  }, [initialIdea]);
+  }, [initialIdea, onClearLoaded]);
 
   useEffect(() => {
     if (!loadedRecord || loadedRecord.kind !== 'text') return;

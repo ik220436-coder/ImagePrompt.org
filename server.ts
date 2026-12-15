@@ -10,7 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const FREE_TIER_MODEL = 'gemini-4-hydrogen';
+const FREE_TIER_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_FREE_TIER_MODEL = 'gemini-4-hydrogen';
 const QUOTA_EXHAUSTED_MESSAGE =
   'Free AI generation limit temporarily reached. Please try again later.';
 
@@ -132,6 +133,14 @@ function classifyGeminiError(err: unknown): { status: number; message: string; c
         message: 'Unable to process this input. Please check the image format or prompt text and try again.',
       };
     }
+
+    if (status === 503 || msg.includes('UNAVAILABLE') || /high demand|temporarily unavailable/i.test(msg)) {
+      return {
+        status: 503,
+        code: 'SERVICE_BUSY',
+        message: 'The free AI service is temporarily busy. Please try again in a few seconds.',
+      };
+    }
   }
 
   console.error('[ImagePrompt.org] Unexpected Gemini error:', err);
@@ -151,27 +160,37 @@ function parseGeminiJson<T = Record<string, unknown>>(rawText: string): T {
   return JSON.parse(cleaned) as T;
 }
 
-async function withTransientRetry<T>(operation: () => Promise<T>): Promise<T> {
+function isNonRetryableGeminiError(err: unknown): boolean {
+  const anyErr = err as { status?: number; statusCode?: number; code?: string; message?: string };
+  const status = Number(anyErr?.status || anyErr?.statusCode || 0);
+  const msg = String(anyErr?.message ?? '');
+  return (
+    anyErr?.code === 'MISSING_API_KEY' ||
+    status === 400 ||
+    status === 401 ||
+    status === 403 ||
+    status === 429 ||
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('API_KEY_INVALID') ||
+    msg.includes('PERMISSION_DENIED')
+  );
+}
+
+async function generateWithFreeTierFallback<T>(
+  operation: (model: string, thinkingLevel: ThinkingLevel) => Promise<T>
+): Promise<T> {
   try {
-    return await operation();
+    return await operation(FREE_TIER_MODEL, ThinkingLevel.MINIMAL);
   } catch (err) {
-    const anyErr = err as { status?: number; statusCode?: number; code?: string; message?: string };
-    const status = Number(anyErr?.status || anyErr?.statusCode || 0);
-    const msg = String(anyErr?.message ?? '');
-    const isNonRetryable =
-      anyErr?.code === 'MISSING_API_KEY' ||
-      status === 400 ||
-      status === 401 ||
-      status === 403 ||
-      status === 429 ||
-      msg.includes('RESOURCE_EXHAUSTED') ||
-      msg.includes('API_KEY_INVALID') ||
-      msg.includes('PERMISSION_DENIED');
-    if (isNonRetryable) {
-      throw err;
+    if (isNonRetryableGeminiError(err)) throw err;
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      return await operation(FREE_TIER_MODEL, ThinkingLevel.MINIMAL);
+    } catch (retryErr) {
+      if (isNonRetryableGeminiError(retryErr)) throw retryErr;
+      return await operation(FALLBACK_FREE_TIER_MODEL, ThinkingLevel.LOW);
     }
-    await new Promise((r) => setTimeout(r, 700));
-    return await operation();
   }
 }
 
@@ -220,19 +239,10 @@ function buildDeepImageAnalysisInstruction(
   language: string
 ): string {
   return [
-    'You are the deep visual analysis and prompt engineering engine for ImagePrompt.org.',
-    'PRIMARY GOAL: Inspect the ENTIRE uploaded image with forensic visual care—center, left side, right side, top section, bottom section, foreground, middle ground, background, and all corners/edges—so no visible subject, small object, accessory, spatial relationship, or background cue is overlooked.',
-    'INTERNAL MULTI-PASS INSPECTION PROTOCOL (execute silently inside your reasoning; NEVER expose pass labels or internal notes in the final JSON output):\n' +
-      'PASS 1 — Global Scene: Grasp the complete setting, overall activity, visual style, and framing.\n' +
-      'PASS 2 — Complete Subject Inventory: Count and distinguish every visible person, animal, character, vehicle, building, plant, and decoration; never confuse one subject with another.\n' +
-      'PASS 3 — Appearance, Clothing, Poses & Interactions: Examine exact sitting/standing/leaning postures, hand and limb placements, hugging or physical contact, facial expressions, clothing types, colors, patterns, sleeves, collars, shoes, and accessories.\n' +
-      'PASS 4 — Full Background & Edges: Inspect every corner and background layer for buildings/cabins, doors, windows, fences, chairs, trees and branches, flowers, mountains/hills, clouds in the sky, atmospheric haze, water/reflections, grass, paths/roads, and environmental props.\n' +
-      'PASS 5 — Micro-Details & Visible Text: Scan closely for small or partially occluded items often missed—wristwatches, rings, bracelets, necklaces, earrings, hairbands/hair clips, buttons, stitching, small fabric patterns, checkered blankets/cloths, picnic baskets, items near hands or feet, flowers, leaves, and small objects near frame edges. Transcribe readable text/logos verbatim; mark blurred/cropped text as partially readable or unclear; NEVER invent text.\n' +
-      'PASS 6 — Spatial Relationships, Lighting & Camera: Anchor every subject and object using clear spatial terms (left side, right side, center, upper section, lower section, foreground, middle ground, background, behind, beside, in front of, near, between). Analyze main light source, sunlight direction, intensity, shadows, reflections, warm/cool palette, textures, camera angle, perspective, framing, and apparent depth of field without fabricating unobservable camera hardware specs.\n' +
-      'PASS 7 — Strict Verification Cross-Check: Verify every single candidate detail directly against the pixels of the uploaded image. Remove or soften anything uncertain or occluded.\n' +
-      'PASS 8 — Final Synthesis: Populate all 17 `analysis` fields first, then synthesize the verified observations into `prompt` and `negativePrompt`.',
-    'ZERO-HALLUCINATION RULE: Accuracy is strictly more important than length. Never invent people, animals, objects, accessories, clothing, background elements, colors, text, facial expressions, or camera specifications. If an item is partially hidden or ambiguous, phrase cautiously or omit it. If a category (e.g., characters, clothing, facial expressions) is absent from the image, state "None visible" (in the target language).',
-    'FINAL PROMPT SYNTHESIS REQUIREMENTS: Ensure `prompt` accurately integrates all verified visible elements without unnecessary repetition: (1) main subjects & exact count, (2) appearance & detailed clothing, (3) accessories, (4) facial expressions, poses & interactions, (5) exact spatial positions, (6) small objects & micro-details, (7) background & environment, (8) readable text/symbols if present, (9) colors & textures, (10) lighting & shadows, (11) camera angle & composition, and (12) overall visual style—formatted cleanly according to the selected mode and format below.',
+    'You are the fast, high-precision visual analysis and prompt engineering engine for ImagePrompt.org.',
+    'Scan the entire uploaded image—center, left, right, top, bottom, foreground, middle ground, background, and corners—before writing the response.',
+    'Capture all verified visible elements: exact subject counts, sitting/standing/hugging postures and interactions, clothing/colors/patterns, small accessories (watches, hairbands, jewelry, buttons), small/corner objects (baskets, checkered cloths, plants, flowers), background structures/sky/clouds/haze, exact readable text (or note if unclear), spatial positions (left/right/center/behind/beside/in front of), lighting/shadows, and camera framing without fabricating unobservable camera specs.',
+    'ZERO-HALLUCINATION & CONCISENESS RULE: Never invent details, text, or camera specs not visible in the image. Never output bounding box coordinates or box_2d arrays. Keep each `analysis` field crisp and factual (1 short phrase or 1 concise sentence per field, or "None visible" when absent) so output is fast and easy to scan, then synthesize all verified observations cleanly into `prompt` without unnecessary repetition.',
     formatInstructionsForModeAndModel(mode, modelFormat),
     languageInstruction(language),
   ].join('\n\n');
@@ -375,9 +385,9 @@ async function startServer() {
 
       const systemInstruction = buildDeepImageAnalysisInstruction(mode, modelFormat, language);
 
-      const response = await withTransientRetry(() =>
+      const response = await generateWithFreeTierFallback((model, thinkingLevel) =>
         ai.models.generateContent({
-          model: FREE_TIER_MODEL,
+          model,
           contents: {
             parts: [
               {
@@ -387,13 +397,13 @@ async function startServer() {
                 },
               },
               {
-                text: `Perform a complete multi-pass inspection of this image across the center, left, right, top, bottom, foreground, middle ground, background, and corners. First populate every field in \`analysis\` using only verified visual facts (including subject counts, exact poses and interactions, spatial relationships, clothing and small accessories, micro-objects, background elements, and any visible text). Then synthesize a faithful, detailed ${mode} prompt formatted for ${modelFormat} in ${language}.`,
+                text: `Perform a complete visual inspection of this image across the center, left, right, top, bottom, foreground, middle ground, background, and corners. Populate every field in \`analysis\` concisely with verified visual facts (subject counts, poses, spatial relationships, clothing and small accessories, micro-objects, background elements, and exact visible text), then synthesize a faithful ${mode} prompt formatted for ${modelFormat} in ${language}.`,
               },
             ],
           },
           config: {
             systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+            thinkingConfig: { thinkingLevel },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -619,13 +629,13 @@ async function startServer() {
         languageInstruction(language),
       ].join('\n\n');
 
-      const response = await withTransientRetry(() =>
+      const response = await generateWithFreeTierFallback((model, thinkingLevel) =>
         ai.models.generateContent({
-          model: FREE_TIER_MODEL,
+          model,
           contents: `Expand and refine this basic concept into a professional image generation prompt:\n\n"${inputText.trim()}"`,
           config: {
             systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -723,13 +733,13 @@ async function startServer() {
         languageInstruction(language),
       ].join('\n\n');
 
-      const response = await withTransientRetry(() =>
+      const response = await generateWithFreeTierFallback((model, thinkingLevel) =>
         ai.models.generateContent({
-          model: FREE_TIER_MODEL,
+          model,
           contents: `Current prompt:\n\n${currentPrompt.trim()}\n\nApply the requested refinement and return the updated prompt.`,
           config: {
             systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -910,6 +920,10 @@ async function startServer() {
       ok: true,
       message: 'Message received. We will review your inquiry and reply as soon as possible.',
     });
+  });
+
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   // Serve Vite dev middleware or static production build

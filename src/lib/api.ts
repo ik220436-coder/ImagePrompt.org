@@ -93,22 +93,97 @@ export function submitContactForm(params: {
   return postJson('/api/contact', params);
 }
 
-export function fileToDataUrl(file: File): Promise<{ dataUrl: string; base64: string; mimeType: string }> {
+const ACCEPTED_IMAGE_MIME = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+
+export function isSupportedImageFile(file: File): boolean {
+  const mime = (file.type || '').toLowerCase();
+  if (ACCEPTED_IMAGE_MIME.has(mime)) return true;
+  if (!mime && /\.(png|jpe?g|webp)$/i.test(file.name)) return true;
+  return false;
+}
+
+export async function optimizeImagePayload(
+  dataUrl: string,
+  mimeType: string,
+  maxDim = 1440
+): Promise<{ dataUrl: string; base64: string; mimeType: string }> {
+  const rawMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!rawMatch) {
+    throw new Error('Invalid image file encoding.');
+  }
+  const normalizedMime = (mimeType || rawMatch[1]).toLowerCase() === 'image/jpg'
+    ? 'image/jpeg'
+    : (mimeType || rawMatch[1]).toLowerCase();
+  const rawBase64 = rawMatch[2];
+
+  // Skip re-encoding if already lightweight (< ~650 KB)
+  if (rawBase64.length < 900_000) {
+    return { dataUrl, base64: rawBase64, mimeType: normalizedMime };
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const largestSide = Math.max(img.width, img.height);
+      const scale = largestSide > maxDim ? maxDim / largestSide : 1;
+      const targetW = Math.max(1, Math.round(img.width * scale));
+      const targetH = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve({ dataUrl, base64: rawBase64, mimeType: normalizedMime });
+        return;
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const outMime = normalizedMime === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      try {
+        const optimizedUrl = canvas.toDataURL(outMime, 0.86);
+        const optMatch = optimizedUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        if (optMatch && optMatch[2].length < rawBase64.length) {
+          resolve({
+            dataUrl: optimizedUrl,
+            mimeType: optMatch[1].toLowerCase(),
+            base64: optMatch[2],
+          });
+          return;
+        }
+      } catch {
+        // Fallback to original if canvas export fails
+      }
+      resolve({ dataUrl, base64: rawBase64, mimeType: normalizedMime });
+    };
+    img.onerror = () => resolve({ dataUrl, base64: rawBase64, mimeType: normalizedMime });
+    img.src = dataUrl;
+  });
+}
+
+export function fileToDataUrl(
+  file: File,
+  optimize = true
+): Promise<{ dataUrl: string; base64: string; mimeType: string }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read the selected image file.'));
-    reader.onload = () => {
+    reader.onload = async () => {
       const dataUrl = String(reader.result || '');
       const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
       if (!match) {
         reject(new Error('Invalid image file encoding.'));
         return;
       }
-      resolve({
-        dataUrl,
-        mimeType: match[1].toLowerCase(),
-        base64: match[2],
-      });
+      const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+      if (!optimize) {
+        resolve({ dataUrl, mimeType: mime, base64: match[2] });
+        return;
+      }
+      try {
+        const optimized = await optimizeImagePayload(dataUrl, mime);
+        resolve(optimized);
+      } catch {
+        resolve({ dataUrl, mimeType: mime, base64: match[2] });
+      }
     };
     reader.readAsDataURL(file);
   });

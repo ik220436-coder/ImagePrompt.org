@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Copy, X } from 'lucide-react';
 import {
   INSPIRATION_CATEGORIES,
@@ -108,6 +108,15 @@ export const InspirationPage: React.FC<InspirationPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<'All' | InspirationCategory>('All');
   const [activeExample, setActiveExample] = useState<InspirationExample | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeExample) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveExample(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeExample]);
 
   const filtered = useMemo(() => {
     if (selectedCategory === 'All') return INSPIRATION_EXAMPLES;
