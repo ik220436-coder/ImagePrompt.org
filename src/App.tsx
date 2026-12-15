@@ -258,7 +258,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFC] dark:bg-[#0A0A10] text-[#111118] dark:text-[#F4F4F8] transition-colors duration-150">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FAFAFC] dark:bg-[#0A0A10] text-[#111118] dark:text-[#F4F4F8] transition-colors duration-150">
       <Navbar
         currentPage={currentPage}
         onNavigate={(page) => navigate(page)}

@@ -24,12 +24,32 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
     body: JSON.stringify(body),
   });
 
-  const data = await response.json().catch(() => ({}));
+  const rawText = await response.text().catch(() => '');
+  let data: Record<string, unknown> = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      data = {};
+    }
+  }
+
   if (!response.ok) {
+    let fallbackMessage = 'Request could not be completed. Please try again.';
+    if (response.status === 413) {
+      fallbackMessage = 'Image is too large for upload. Please try a smaller image.';
+    } else if (response.status === 504) {
+      fallbackMessage = 'AI prompt generation timed out. Please try again.';
+    } else if (response.status === 404) {
+      fallbackMessage = 'Prompt API endpoint was not found on this deployment.';
+    } else if (response.status >= 500) {
+      fallbackMessage = 'Server error while generating prompt. Please try again shortly.';
+    }
+    const errMsg = typeof data?.error === 'string' && data.error ? data.error : fallbackMessage;
     throw new ApiError(
-      data?.error || 'Request could not be completed. Please try again.',
+      errMsg,
       response.status,
-      data?.code
+      typeof data?.code === 'string' ? data.code : undefined
     );
   }
   return data as T;
@@ -124,29 +144,32 @@ export async function optimizeImagePayload(
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
+      const encodeAt = (dim: number, quality: number) => {
+        const scale = largestSide > dim ? dim / largestSide : 1;
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const outMime = normalizedMime === 'image/webp' ? 'image/webp' : 'image/jpeg';
+        const url = canvas.toDataURL(outMime, quality);
+        const match = url.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        return match
+          ? { dataUrl: url, mimeType: match[1].toLowerCase(), base64: match[2] }
+          : null;
+      };
+
       const largestSide = Math.max(img.width, img.height);
-      const scale = largestSide > maxDim ? maxDim / largestSide : 1;
-      const targetW = Math.max(1, Math.round(img.width * scale));
-      const targetH = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve({ dataUrl, base64: rawBase64, mimeType: normalizedMime });
-        return;
-      }
-      ctx.drawImage(img, 0, 0, targetW, targetH);
-      const outMime = normalizedMime === 'image/webp' ? 'image/webp' : 'image/jpeg';
       try {
-        const optimizedUrl = canvas.toDataURL(outMime, 0.86);
-        const optMatch = optimizedUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-        if (optMatch && optMatch[2].length < rawBase64.length) {
-          resolve({
-            dataUrl: optimizedUrl,
-            mimeType: optMatch[1].toLowerCase(),
-            base64: optMatch[2],
-          });
+        let opt = encodeAt(maxDim, 0.85);
+        if (opt && opt.base64.length > 2_400_000) {
+          opt = encodeAt(1120, 0.78) || opt;
+        }
+        if (opt && opt.base64.length < rawBase64.length) {
+          resolve(opt);
           return;
         }
       } catch {

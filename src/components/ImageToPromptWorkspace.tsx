@@ -274,7 +274,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
     <div className="space-y-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left Column: Image Upload / Preview */}
-        <div className="lg:col-span-6 flex flex-col">
+        <div className="lg:col-span-6 flex flex-col min-w-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -445,8 +445,8 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
         </div>
 
         {/* Right Column: Configuration Controls */}
-        <div className="lg:col-span-6 flex flex-col justify-between rounded-xl border border-slate-200 dark:border-[#252536] bg-white dark:bg-[#12121B] p-5 sm:p-6 space-y-5">
-          <div className="space-y-5">
+        <div className="lg:col-span-6 flex flex-col justify-between min-w-0 rounded-xl border border-slate-200 dark:border-[#252536] bg-white dark:bg-[#12121B] p-5 sm:p-6 space-y-5">
+          <div className="space-y-5 min-w-0">
             <div>
               <h3 className="font-display text-base font-semibold text-[#111118] dark:text-white">
                 Prompt Settings
@@ -457,11 +457,11 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
             </div>
 
             {/* Target Model Prompt Format */}
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Prompt Format Style
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2">
                 {MODEL_FORMATS.map((fmt) => {
                   const active = modelFormat === fmt.id;
                   return (
@@ -469,7 +469,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
                       key={fmt.id}
                       type="button"
                       onClick={() => setModelFormat(fmt.id)}
-                      className={`px-3 py-2 text-xs font-medium rounded-lg border text-left transition-colors truncate cursor-pointer ${
+                      className={`min-w-0 w-full px-3 py-2 text-xs font-medium rounded-lg border text-left transition-colors truncate cursor-pointer ${
                         active
                           ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/50 text-violet-800 dark:text-violet-200'
                           : 'border-slate-200 dark:border-[#2A2A3D] bg-[#FAFAFC] dark:bg-[#161622] text-slate-700 dark:text-slate-300 hover:border-violet-400'
@@ -488,7 +488,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
 
             {/* Generation Mode */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <label
                   htmlFor="generation-mode-select"
                   className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
@@ -512,7 +512,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
                 </p>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <label
                   htmlFor="workspace-language-select"
                   className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
