@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import type { HandlerResult } from './promptEngine';
+import type { HandlerResult } from './promptEngine.js';
 
 export interface VercelLikeRequest extends IncomingMessage {
   body?: unknown;

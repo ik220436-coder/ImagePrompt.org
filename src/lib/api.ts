@@ -17,42 +17,59 @@ export class ApiError extends Error {
   }
 }
 
-async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+async function postJson<T>(url: string, body: Record<string, unknown>, retryOnBusy = false): Promise<T> {
+  const attempt = async (): Promise<T> => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
 
-  const rawText = await response.text().catch(() => '');
-  let data: Record<string, unknown> = {};
-  if (rawText) {
-    try {
-      data = JSON.parse(rawText) as Record<string, unknown>;
-    } catch {
-      data = {};
+    const rawText = await response.text().catch(() => '');
+    let data: Record<string, unknown> = {};
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        data = {};
+      }
     }
-  }
 
-  if (!response.ok) {
-    let fallbackMessage = 'Request could not be completed. Please try again.';
-    if (response.status === 413) {
-      fallbackMessage = 'Image is too large for upload. Please try a smaller image.';
-    } else if (response.status === 504) {
-      fallbackMessage = 'AI prompt generation timed out. Please try again.';
-    } else if (response.status === 404) {
-      fallbackMessage = 'Prompt API endpoint was not found on this deployment.';
-    } else if (response.status >= 500) {
-      fallbackMessage = 'Server error while generating prompt. Please try again shortly.';
+    if (!response.ok) {
+      let fallbackMessage = 'Request could not be completed. Please try again.';
+      if (response.status === 413) {
+        fallbackMessage = 'Image is too large for upload. Please try a smaller image.';
+      } else if (response.status === 504) {
+        fallbackMessage = 'AI prompt generation timed out. Please try again.';
+      } else if (response.status === 404) {
+        fallbackMessage = 'Prompt API endpoint was not found on this deployment.';
+      } else if (response.status >= 500) {
+        fallbackMessage = 'Server error while generating prompt. Please try again shortly.';
+      }
+      const errMsg = typeof data?.error === 'string' && data.error ? data.error : fallbackMessage;
+      throw new ApiError(
+        errMsg,
+        response.status,
+        typeof data?.code === 'string' ? data.code : undefined
+      );
     }
-    const errMsg = typeof data?.error === 'string' && data.error ? data.error : fallbackMessage;
-    throw new ApiError(
-      errMsg,
-      response.status,
-      typeof data?.code === 'string' ? data.code : undefined
-    );
+    return data as T;
+  };
+
+  try {
+    return await attempt();
+  } catch (err) {
+    if (
+      retryOnBusy &&
+      err instanceof ApiError &&
+      err.status === 503 &&
+      err.code === 'SERVICE_BUSY'
+    ) {
+      await new Promise((r) => setTimeout(r, 1200));
+      return await attempt();
+    }
+    throw err;
   }
-  return data as T;
 }
 
 export function generateImageToPrompt(params: {
@@ -62,7 +79,7 @@ export function generateImageToPrompt(params: {
   modelFormat: ModelFormat;
   language: PromptLanguage;
 }): Promise<PromptResult> {
-  return postJson<PromptResult>('/api/image-to-prompt', params);
+  return postJson<PromptResult>('/api/image-to-prompt', params, true);
 }
 
 export function generateTextToPrompt(params: {
@@ -72,7 +89,7 @@ export function generateTextToPrompt(params: {
   style: string;
   language: PromptLanguage;
 }): Promise<PromptResult> {
-  return postJson<PromptResult>('/api/text-to-prompt', params);
+  return postJson<PromptResult>('/api/text-to-prompt', params, true);
 }
 
 export function customizePrompt(params: {
@@ -83,7 +100,7 @@ export function customizePrompt(params: {
   modelFormat: ModelFormat;
   language: PromptLanguage;
 }): Promise<{ prompt: string; negativePrompt: string }> {
-  return postJson<{ prompt: string; negativePrompt: string }>('/api/customize-prompt', params);
+  return postJson<{ prompt: string; negativePrompt: string }>('/api/customize-prompt', params, true);
 }
 
 export function fetchImageFromUrl(url: string): Promise<{

@@ -61,8 +61,19 @@ export interface HandlerResult {
   body: Record<string, unknown>;
 }
 
+function getServerGeminiApiKey(): string {
+  return (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    process.env.API_KEY ||
+    ''
+  ).trim();
+}
+
 export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = getServerGeminiApiKey();
   if (!apiKey) {
     const err = new Error(
       'Server Gemini API key is not configured. Set GEMINI_API_KEY in server environment secrets.'
@@ -131,6 +142,14 @@ export function classifyGeminiError(err: unknown): { status: number; message: st
       };
     }
 
+    if (status === 404 || msg.includes('NOT_FOUND')) {
+      return {
+        status: 404,
+        code: 'MODEL_NOT_FOUND',
+        message: 'The configured AI model is currently unavailable for this API key. Please try again shortly.',
+      };
+    }
+
     if (status === 503 || msg.includes('UNAVAILABLE') || /high demand|temporarily unavailable/i.test(msg)) {
       return {
         status: 503,
@@ -166,28 +185,66 @@ function isNonRetryableGeminiError(err: unknown): boolean {
     status === 400 ||
     status === 401 ||
     status === 403 ||
+    status === 404 ||
     status === 429 ||
     msg.includes('429') ||
+    msg.includes('NOT_FOUND') ||
     msg.includes('RESOURCE_EXHAUSTED') ||
     msg.includes('API_KEY_INVALID') ||
     msg.includes('PERMISSION_DENIED')
   );
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(Object.assign(new Error(timeoutMessage), { status: 503 }));
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 async function generateWithFreeTierFallback<T>(
-  operation: (model: string, thinkingLevel: ThinkingLevel) => Promise<T>
+  operation: (model: string, thinkingLevel?: ThinkingLevel) => Promise<T>
 ): Promise<T> {
-  try {
-    return await operation(FREE_TIER_MODEL, ThinkingLevel.MINIMAL);
-  } catch (err) {
-    if (isNonRetryableGeminiError(err)) throw err;
-    await new Promise((r) => setTimeout(r, 400));
+  const backoffs = [600, 1100, 1800];
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= backoffs.length; attempt++) {
     try {
-      return await operation(FREE_TIER_MODEL, ThinkingLevel.MINIMAL);
-    } catch (retryErr) {
-      if (isNonRetryableGeminiError(retryErr)) throw retryErr;
-      return await operation(FALLBACK_FREE_TIER_MODEL, ThinkingLevel.LOW);
+      return await withTimeout(
+        operation(FREE_TIER_MODEL, ThinkingLevel.MINIMAL),
+        20000,
+        'Primary free AI request timed out'
+      );
+    } catch (err) {
+      lastError = err;
+      if (isNonRetryableGeminiError(err)) throw err;
+      if (attempt < backoffs.length) {
+        const jitter = Math.floor(Math.random() * 250);
+        await new Promise((r) => setTimeout(r, backoffs[attempt] + jitter));
+      }
     }
+  }
+
+  // Final fallback to gemini-4-hydrogen with strict 18s ceiling so it never hangs
+  try {
+    return await withTimeout(
+      operation(FALLBACK_FREE_TIER_MODEL, ThinkingLevel.LOW),
+      18000,
+      'Fallback free AI request timed out'
+    );
+  } catch (fallbackErr) {
+    throw fallbackErr ?? lastError;
   }
 }
 
@@ -337,7 +394,7 @@ export function handleHealth(): HandlerResult {
       ok: true,
       service: 'ImagePrompt.org',
       freeTierModel: FREE_TIER_MODEL,
-      apiKeyConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      apiKeyConfigured: Boolean(getServerGeminiApiKey()),
     },
   };
 }
@@ -394,7 +451,7 @@ export async function handleImageToPrompt(body: Record<string, unknown>): Promis
         },
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel },
+          ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -562,7 +619,7 @@ export async function handleTextToPrompt(body: Record<string, unknown>): Promise
         contents: `Expand and refine this basic concept into a professional image generation prompt:\n\n"${inputText.trim()}"`,
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel },
+          ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -675,7 +732,7 @@ export async function handleCustomizePrompt(body: Record<string, unknown>): Prom
         contents: `Current prompt:\n\n${currentPrompt.trim()}\n\nApply the requested refinement and return the updated prompt.`,
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel },
+          ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,

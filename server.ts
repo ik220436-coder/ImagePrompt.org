@@ -10,7 +10,7 @@ import {
   handleHealth,
   handleImageToPrompt,
   handleTextToPrompt,
-} from './lib/promptEngine';
+} from './lib/promptEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
