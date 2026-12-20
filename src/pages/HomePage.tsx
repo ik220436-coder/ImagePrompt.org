@@ -12,6 +12,7 @@ import {
 import { HistoryRecord, PageId, PromptLanguage, StudioSubTab } from '../types';
 import { INSPIRATION_EXAMPLES, STUDIO_ASSETS } from '../data/inspirationData';
 import { ImageToPromptWorkspace } from '../components/ImageToPromptWorkspace';
+import { AdUnit } from '../components/AdUnit';
 
 interface HomePageProps {
   language: PromptLanguage;
@@ -43,6 +44,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div className="space-y-20">
+      <div className="space-y-8">
       {/* Hero Split */}
       <section className="pt-10 sm:pt-14 lg:pt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
@@ -170,6 +172,18 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
+      {/* 3rd Ad (160x300): Between 100% Free / 10 Modes strip and Image to Prompt Workspace */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-xl border border-slate-200 dark:border-[#252536] bg-white dark:bg-[#12121B] p-3 flex justify-center">
+          <AdUnit
+            adKey="45df1fc73a630bf327195e5d04c9fe38"
+            width={160}
+            height={300}
+            title="Advertisement above Image to Prompt Workspace"
+          />
+        </div>
+      </div>
+
       {/* Immediate Live Workspace */}
       <section id="quick-studio" className="scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -225,6 +239,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           />
         </div>
       </section>
+      </div>
 
       {/* Asymmetric Feature Architecture */}
       <section>

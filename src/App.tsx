@@ -15,6 +15,7 @@ import {
 } from './lib/historyStore';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { AdUnit } from './components/AdUnit';
 import { HomePage } from './pages/HomePage';
 import { ToolsPage } from './pages/ToolsPage';
 import { InspirationPage } from './pages/InspirationPage';
@@ -269,6 +270,17 @@ export default function App() {
       />
 
       <main className="flex-1">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="rounded-xl border border-slate-200/80 dark:border-[#232334] bg-white/80 dark:bg-[#12121B]/80 px-3 py-2.5">
+            <AdUnit
+              adKey="d9277771f6c6ad6eb641e6694c3158ab"
+              width={468}
+              height={60}
+              title="Top Advertisement"
+            />
+          </div>
+        </div>
+
         {currentPage === 'home' && (
           <HomePage
             language={language}

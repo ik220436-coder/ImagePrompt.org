@@ -30,6 +30,7 @@ import {
 } from '../lib/api';
 import { SAMPLE_STUDIO_IMAGES } from '../data/inspirationData';
 import { PromptResultPanel } from './PromptResultPanel';
+import { AdUnit } from './AdUnit';
 
 interface ImageToPromptWorkspaceProps {
   language: PromptLanguage;
@@ -272,9 +273,10 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Column: Image Upload / Preview */}
-        <div className="lg:col-span-6 flex flex-col min-w-0">
+      <div className="flex flex-col xl:flex-row gap-6 items-stretch">
+        <div className="flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left Column: Image Upload / Preview */}
+          <div className="lg:col-span-6 flex flex-col min-w-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -461,7 +463,7 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
               <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Prompt Format Style
               </span>
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3 gap-2">
                 {MODEL_FORMATS.map((fmt) => {
                   const active = modelFormat === fmt.id;
                   return (
@@ -570,6 +572,20 @@ export const ImageToPromptWorkspace: React.FC<ImageToPromptWorkspaceProps> = ({
             </p>
           </div>
         </div>
+        </div>
+
+        {/* 2nd Ad (160x600): Positioned alongside Generation Mode (10 Modes) settings */}
+        <aside
+          aria-label="Advertisement near Generation Modes"
+          className="xl:w-[184px] shrink-0 flex flex-col items-center justify-center rounded-xl border border-slate-200 dark:border-[#252536] bg-white dark:bg-[#12121B] p-3"
+        >
+          <AdUnit
+            adKey="2edce704bf3c04a387cd1e1be49efcd5"
+            width={160}
+            height={600}
+            title="Advertisement near Generation Modes"
+          />
+        </aside>
       </div>
 
       {/* Loading Skeleton */}
